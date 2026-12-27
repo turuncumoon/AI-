@@ -10,6 +10,28 @@ for(const [name,model,variable] of [
  const key=process.env[variable]?.trim()
  if(key&&/^[!-~]{12,1024}$/.test(key))shared.set(name,{name,model,key})
 }
+const routerPool=[]
+for(const [i,suffix] of ['', '_2','_3'].entries()){
+ const key=process.env['SHARED_OPENROUTER_KEY'+suffix]?.trim()
+ if(key&&/^[!-~]{12,1024}$/.test(key)&&!routerPool.some(x=>x.key===key)){
+  routerPool.push({key,slot:i+1,until:0})
+ }
+}
+if(routerPool.length)shared.set('OpenRouter',{name:'OpenRouter',model:'openrouter/free'})
+async function usePool(call,body){
+ let blocked
+ for(const entry of routerPool){
+  if(entry.until>Date.now())continue
+  const result=await call({...body,key:entry.key})
+  const reply=await result.json()
+  if(!reply.error)return {...reply,slot:entry.slot}
+  if(!reply.retry&& !/^(401|402) /.test(reply.error))return reply
+  entry.until=Date.now()+(reply.retry||300)*1000
+  blocked=reply
+ }
+ const retry=Math.max(1,Math.ceil((Math.min(...routerPool.map(x=>x.until))-Date.now())/1000))
+ return {error:blocked?.error||'Ortak anahtarlar beklemede.',retry}
+}
 const limits=new Map()
 setInterval(()=>limits.clear(),60000).unref()
 http.createServer(async(req,res)=>{
@@ -19,7 +41,7 @@ http.createServer(async(req,res)=>{
  const end=(status,obj={})=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(obj))}
  try{
  if(req.url==='/healthz'){res.end('ok');return}
- if(req.method==='GET'&&req.url==='/api/shared')return end(200,[...shared.values()].map(({name,model})=>({name,model})))
+ if(req.method==='GET'&&req.url==='/api/shared')return end(200,[...shared.values()].map(({name,model})=>({name,model,...(name==='OpenRouter'?{slots:routerPool.length}:{})})))
  const base='https://'+req.headers.host
  if(req.method==='GET'&&req.url==='/'){
   const result=await app.fetch(new Request(base+'/'))
@@ -48,8 +70,9 @@ http.createServer(async(req,res)=>{
   }
   upstream={...route,messages:data.messages,confirmed:true,paid:false,shared:true}
  }
- const bytes=JSON.stringify(upstream)
- const result=await app.fetch(new Request(base+req.url,{method:'POST',headers:{origin:base,'X-Yorunge':'1'},body:bytes}))
+ const call=payload=>app.fetch(new Request(base+req.url,{method:'POST',headers:{origin:base,'X-Yorunge':'1'},body:JSON.stringify(payload)}))
+ if(upstream.shared===true&&upstream.name==='OpenRouter')return end(200,await usePool(call,upstream))
+ const result=await call(upstream)
  res.writeHead(result.status,Object.fromEntries(result.headers))
  res.end(Buffer.from(await result.arrayBuffer()))
  }catch{end(400)}
