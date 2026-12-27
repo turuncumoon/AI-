@@ -6,7 +6,7 @@ Windows için Türkçe çoklu yapay zekâ paneli. Python 3.12 ile çalışır. E
 
 [ZIP paketini indir](https://github.com/turuncumoon/AI-/archive/refs/heads/main.zip).
 ZIP dosyasını kendi klasörüne çıkar, Baslat.cmd dosyasına çift tıkla.
-Panel http://127.0.0.1:18746 adresinde açılır. Port doluysa tarayıcı başka bir yerel adreste açılır. Sohbet geçmişi porta bağlıdır. Aynı anda tek örnek çalıştır. Durdurmak için Paneli kapat düğmesini kullan.
+Panel http://127.0.0.1:58371 adresinde açılır. Port doluysa tarayıcı başka bir yerel adreste açılır. Sohbet geçmişi porta bağlıdır. Aynı anda tek örnek çalıştır. Durdurmak için Paneli kapat düğmesini kullan.
 
 ## Bağlantılar
 
