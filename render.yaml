@@ -7,6 +7,3 @@ services:
     buildCommand: node --check cloud/server.mjs && node --check cloud/app.mjs
     startCommand: node cloud/server.mjs
     healthCheckPath: /healthz
-    envVars:
-      - key: PANEL_PASSWORD
-        sync: false
