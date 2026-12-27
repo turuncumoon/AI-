@@ -1,0 +1,5 @@
+kasa.*
+*.dat
+.env*
+__pycache__/
+*.pyc
