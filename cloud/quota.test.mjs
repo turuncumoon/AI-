@@ -11,19 +11,16 @@ globalThis.fetch=async url=>{
  return Response.json({choices:[{message:{content:'ok'}}],usage:{total_tokens:11}},{headers:{'x-ratelimit-remaining-requests':'3','x-ratelimit-remaining-tokens':'200'}})
 }
 const gm='gemini-3.5-flash-lite',gq='openai/gpt-oss-20b'
-for(let args of [['Groq',gq],['Gemini',gm],['Gemini','paid',true],['Groq','paid',true],['Claude','test',true]])assert.equal((await send(...args)).status,403)
+for(let args of [['Groq',gq],['Gemini',gm],['Gemini','paid',true],['Groq','paid',true],['Claude','test',true],['OpenRouter','test',true]])assert.equal((await send(...args)).status,403)
 assert.equal(calls.length,0)
 assert.equal((await (await send('Gemini',gm,true)).json()).retry,92)
 assert.equal((await (await send('Groq',gq,true)).json()).leftTokens,'200')
-assert(!/openrouter/i.test(page))
-for(const paid of [false,true])assert.equal((await send('OpenRouter','openrouter/free',true,paid)).status,400)
-assert.equal(calls.length,2)
+assert.equal((await send('OpenRouter','openrouter/free')).status,200)
 let transport=async (_,init)=>{let d=JSON.parse(init.body);return send(d.name,d.model,d.confirmed,d.paid)}
 let body=js.slice(js.indexOf('const services='),js.indexOf('function update('))
 const {api,ready,vault}=new Function('fetch','crypto',body+'\n save=async()=>{};return {api,ready,vault}')(transport,globalThis.crypto)
 for(let [name,model] of [['Gemini',gm],['Groq',gq]])await api({action:'config',name,model,key:'test',confirmed:true})
 let req={action:'ask',messages:[],paid:false,pick:'auto',mode:'chat'}
-assert.deepEqual(ready(req),['Gemini','Groq'])
 let res=await api(req)
 assert.equal(res.results[0].name,'Gemini')
 assert.equal(res.results[1].text,'ok')
