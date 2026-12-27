@@ -1,5 +1,15 @@
 import http from 'node:http'
 import app from './app.mjs'
+// Only explicit, dedicated free-tier credentials can back a public route.
+const shared=new Map()
+for(const [name,model,variable] of [
+ ['OpenRouter','openrouter/free','SHARED_OPENROUTER_KEY'],
+ ['Gemini','gemini-3.5-flash-lite','SHARED_GEMINI_KEY'],
+ ['Groq','openai/gpt-oss-20b','SHARED_GROQ_KEY']
+]){
+ const key=process.env[variable]?.trim()
+ if(key&&/^[!-~]{12,1024}$/.test(key))shared.set(name,{name,model,key})
+}
 const limits=new Map()
 setInterval(()=>limits.clear(),60000).unref()
 http.createServer(async(req,res)=>{
@@ -9,6 +19,7 @@ http.createServer(async(req,res)=>{
  const end=(status,obj={})=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(obj))}
  try{
  if(req.url==='/healthz'){res.end('ok');return}
+ if(req.method==='GET'&&req.url==='/api/shared')return end(200,[...shared.values()].map(({name,model})=>({name,model})))
  const base='https://'+req.headers.host
  if(req.method==='GET'&&req.url==='/'){
   const result=await app.fetch(new Request(base+'/'))
@@ -24,7 +35,20 @@ http.createServer(async(req,res)=>{
  limits.set(ip,count+1)
  let chunks=[],size=0
  for await(const b of req){size+=b.length;if(size>2000000)return end(413);chunks.push(b)}
- const bytes=Buffer.concat(chunks)
+ const data=JSON.parse(Buffer.concat(chunks).toString('utf8'))
+ let upstream=data
+ if(data.shared===true){
+  const route=shared.get(data.name)
+  if(!route||data.model!==route.model)return end(403,{error:'Ortak model kullanılamıyor. Sayfayı yenile.'})
+  if(!Array.isArray(data.messages)||JSON.stringify(data.messages).length>36000)return end(413,{error:'Ortak kullanım için mesaj çok uzun. Yeni sohbet aç.'})
+  for(const [id,max] of [['shared:'+ip,10],['shared:global',30]]){
+   const num=limits.get(id)||0
+   if(num>=max)return end(429,{error:'Ortak istek sınırı doldu. Bir dakika sonra tekrar dene.'})
+   limits.set(id,num+1)
+  }
+  upstream={...route,messages:data.messages,confirmed:true,paid:false,shared:true}
+ }
+ const bytes=JSON.stringify(upstream)
  const result=await app.fetch(new Request(base+req.url,{method:'POST',headers:{origin:base,'X-Yorunge':'1'},body:bytes}))
  res.writeHead(result.status,Object.fromEntries(result.headers))
  res.end(Buffer.from(await result.arrayBuffer()))
