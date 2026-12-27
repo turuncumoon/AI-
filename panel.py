@@ -225,7 +225,7 @@ api({action:'info'}).then(a=>{update(a);render()}).catch(e=>alert(e.message))
 """
 
 if __name__=='__main__':
-    for port in (18746,18747,18748,18749,0):
+    for port in (58371,58372,58373,58374,0):
         try:
             server=ThreadingHTTPServer(('127.0.0.1',port),App)
             break
